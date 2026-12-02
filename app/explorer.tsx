@@ -56,9 +56,14 @@ function fetchRing(type: TypeKey, withHue?: number) {
   return ringCache.get(key)!;
 }
 
-/** Hues (one per color name) with the most works alongside `fixed`. */
-function bestPartners(ring: number[], fixed: number, take = 3) {
-  const names = new Set([hueName(fixed)]);
+/**
+ * Hues (one per color name) with the most works alongside `fixed`, skipping
+ * the names of `fixed` and of `current`. A name covers several 5° slots, so
+ * without that a sparse slot could suggest a neighbor with the same name
+ * ("few works in cerulean… try cerulean").
+ */
+function bestPartners(ring: number[], fixed: number, take = 3, current?: number) {
+  const names = new Set([fixed, current ?? fixed].map(hueName));
   return ring
     .map((n, b) => ({ hue: b * HISTOGRAM_STEP, n }))
     .filter((x) => x.n > 0 && hueDistance(x.hue, fixed) >= MIN_PAIR_GAP)
@@ -227,7 +232,7 @@ export function Explorer({ initialHues, initialType, initialHistogram, initial, 
   const settled = same(previews.map(snapHue), hues) && status !== "switching" && status !== "error";
   const activeHue = previews[active];
   const sparse = countAt(histogram, activeHue) < (pair ? 8 : 30);
-  const suggestions = pair ? bestPartners(histogram, previews[1 - active]) : nearbyRichHues(histogram, activeHue);
+  const suggestions = pair ? bestPartners(histogram, previews[1 - active], 3, activeHue) : nearbyRichHues(histogram, activeHue);
   const names = hues.map(hueName);
 
   return (
